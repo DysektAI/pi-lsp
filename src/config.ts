@@ -1,5 +1,5 @@
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { homedir } from "node:os";
 
 export type InstallMode = "prompt" | "auto" | "off";
@@ -22,4 +22,18 @@ export function loadConfig(): LspConfig {
   } catch {
     return { ...DEFAULT_CONFIG };
   }
+}
+
+export function saveConfig(next: Partial<LspConfig>): LspConfig {
+  const current = loadConfig();
+  const merged: LspConfig = {
+    installMode: next.installMode && ["prompt", "auto", "off"].includes(next.installMode) ? next.installMode : current.installMode,
+    warmup: typeof next.warmup === "boolean" ? next.warmup : current.warmup,
+  };
+  const path = join(configDir(), "lsp.json");
+  mkdirSync(dirname(path), { recursive: true });
+  const tmp = `${path}.${process.pid}.tmp`;
+  writeFileSync(tmp, `${JSON.stringify(merged, null, 2)}\n`, "utf8");
+  renameSync(tmp, path);
+  return merged;
 }

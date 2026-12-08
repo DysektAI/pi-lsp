@@ -17,7 +17,7 @@ import { pathToFileURL, fileURLToPath } from "node:url";
 import { performance } from "node:perf_hooks";
 import { SERVERS, serverForExtension, type ServerDefinition as Lang } from "./catalog.js";
 import { installRecords, installServer, managedExecutable, resolvePrerequisite, uninstallServer } from "./installer.js";
-import { loadConfig } from "./config.js";
+import { loadConfig, saveConfig } from "./config.js";
 
 export const LANGS = SERVERS;
 export const langFor = serverForExtension;
@@ -829,6 +829,43 @@ export default function (pi: ExtensionAPI) {
         ctx.ui.notify(lines.join("\n"), "info");
         return;
       }
+      await openManager(ctx);
+    },
+  });
+
+  // Expose LSP preferences and server manager under /config ("LSP" group).
+  const g = globalThis as typeof globalThis & { __piConfigSettings?: Map<string, any> };
+  if (!(g.__piConfigSettings instanceof Map)) g.__piConfigSettings = new Map();
+  g.__piConfigSettings.set("lsp-install-mode", {
+    id: "lsp-install-mode",
+    label: "Server auto-install",
+    group: "LSP",
+    values: ["prompt", "auto", "off"],
+    get: () => loadConfig().installMode,
+    set: (v: string) => {
+      if (v === "prompt" || v === "auto" || v === "off") saveConfig({ installMode: v });
+    },
+  });
+  g.__piConfigSettings.set("lsp-warmup", {
+    id: "lsp-warmup",
+    label: "Warmup on file read",
+    group: "LSP",
+    values: ["on", "off"],
+    get: () => (loadConfig().warmup ? "on" : "off"),
+    set: (v: string) => {
+      saveConfig({ warmup: v === "on" });
+    },
+  });
+  g.__piConfigSettings.set("lsp-manager", {
+    id: "lsp-manager",
+    label: "Open LSP server manager",
+    group: "LSP",
+    kind: "action",
+    values: [],
+    portable: false,
+    get: () => "open",
+    set: () => {},
+    run: async (ctx: ExtensionContext) => {
       await openManager(ctx);
     },
   });
