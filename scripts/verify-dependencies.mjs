@@ -6,6 +6,9 @@ import { createRequire } from "node:module";
 const root = new URL("../", import.meta.url);
 const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 const expectedVersion = "5.0.12";
+const expectedMinimatch = "11.0.10"; // GHSA-3924-r96c-gp9w; Pi SDK 1.8.0 still pins 11.0.9.
+const manifest = readJson(new URL("package.json", root));
+assert.equal(manifest.overrides?.["@earendil-works/pi-coding-agent@1.8.0"]?.minimatch, expectedMinimatch, "keep the scoped Pi SDK 1.8.0 advisory fix");
 // Pi SDK 1.8.0 pins brace-expansion 5.0.12 itself, so no override is needed.
 // Keep checking the resolved tree so an SDK bump cannot silently regress it.
 const lock = readJson(new URL("package-lock.json", root));
@@ -37,6 +40,7 @@ visit(tree);
 assert.ok(installedCount > 0, "installed tree must contain brace-expansion");
 
 const piRequire = createRequire(new URL("node_modules/@earendil-works/pi-coding-agent/package.json", root));
+assert.equal(piRequire("minimatch/package.json").version, expectedMinimatch, "Pi must resolve the patched minimatch");
 const minimatchRequire = createRequire(piRequire.resolve("minimatch"));
 assert.equal(minimatchRequire("brace-expansion/package.json").version, expectedVersion, "Pi's minimatch must use patched brace-expansion");
 assert.deepEqual(minimatchRequire("brace-expansion").expand("src/{index,installer}.ts"), ["src/index.ts", "src/installer.ts"]);
