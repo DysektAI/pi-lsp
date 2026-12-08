@@ -9,7 +9,7 @@
 // ponytail: hand-rolled minimal LSP client. add a real lib only if this falls short.
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
-import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { dirname, join, resolve, relative } from "node:path";
@@ -23,6 +23,11 @@ export const LANGS = SERVERS;
 export const langFor = serverForExtension;
 export function supportedLanguages(): string {
   return LANGS.map((server) => server.displayName).join(", ");
+}
+
+/** Prefer a Pi-managed install, then fall back to PATH. */
+function findExecutable(server: Lang): string | null {
+  return managedExecutable(server) ?? resolvePrerequisite(server.cmd);
 }
 
 export function detectApplicableServers(root: string, maxEntries = 10000): Lang[] {
@@ -41,23 +46,6 @@ export function detectApplicableServers(root: string, maxEntries = 10000): Lang[
     }
   }
   return LANGS.filter((server) => server.extensions.some((extension) => extensions.has(extension)));
-}
-
-export function selectResolvedCommand(stdout: string, windows = process.platform === "win32"): string | null {
-  const matches = stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-  if (!windows) return matches[0] ?? null;
-  // npm installs both a Unix shell shim without an extension and a Windows
-  // .cmd shim. where.exe may list the unusable extensionless shim first.
-  return matches.find((match) => /\.(?:exe|com|cmd|bat)$/i.test(match)) ?? null;
-}
-
-export function resolveServerCommand(cmd: string): string | null {
-  const windows = process.platform === "win32";
-  const result = windows
-    ? spawnSync("where.exe", [cmd], { encoding: "utf8", windowsHide: true })
-    : spawnSync("sh", ["-c", 'command -v "$1"', "sh", cmd], { encoding: "utf8" });
-  if (result.status !== 0) return null;
-  return selectResolvedCommand(result.stdout, windows);
 }
 
 function spawnServer(executable: string, args: string[], root: string): ChildProcess {
@@ -330,56 +318,37 @@ class LspClient {
     return { diags, timedOut: false };
   }
 
-  async hover(file: string, pos: { line: number; character: number }) {
+  /** Re-open a file from disk, wait for C# workspace load, then send a request. */
+  private async fileRequest(file: string, method: string, params: any, settle = false): Promise<any> {
     this.openFresh(file);
     await this.waitUntilWorkspaceReady();
-    await sleep(150); // let the server index the freshly-opened doc
-    return this.request("textDocument/hover", {
-      textDocument: { uri: pathToFileURL(resolve(file)).href }, position: pos,
-    }).catch(() => null);
+    if (settle) await sleep(150); // let the server index the freshly-opened doc
+    return this.request(method, params).catch(() => null);
   }
-  async definition(file: string, pos: { line: number; character: number }) {
-    this.openFresh(file);
-    await this.waitUntilWorkspaceReady();
-    await sleep(150);
-    return this.request("textDocument/definition", {
-      textDocument: { uri: pathToFileURL(resolve(file)).href }, position: pos,
-    }).catch(() => null);
+  private uriOf(file: string) { return pathToFileURL(resolve(file)).href; }
+
+  hover(file: string, pos: { line: number; character: number }) {
+    return this.fileRequest(file, "textDocument/hover", { textDocument: { uri: this.uriOf(file) }, position: pos }, true);
   }
-  async references(file: string, pos: { line: number; character: number }) {
-    this.openFresh(file);
-    await this.waitUntilWorkspaceReady();
-    await sleep(150);
-    return this.request("textDocument/references", {
-      textDocument: { uri: pathToFileURL(resolve(file)).href }, position: pos, context: { includeDeclaration: false },
-    }).catch(() => null);
+  definition(file: string, pos: { line: number; character: number }) {
+    return this.fileRequest(file, "textDocument/definition", { textDocument: { uri: this.uriOf(file) }, position: pos }, true);
   }
-  async documentSymbols(file: string) {
-    this.openFresh(file);
-    await this.waitUntilWorkspaceReady();
-    return this.request("textDocument/documentSymbol", {
-      textDocument: { uri: pathToFileURL(resolve(file)).href },
-    }).catch(() => null);
+  references(file: string, pos: { line: number; character: number }) {
+    return this.fileRequest(file, "textDocument/references", {
+      textDocument: { uri: this.uriOf(file) }, position: pos, context: { includeDeclaration: false },
+    }, true);
   }
-  async workspaceSymbols(file: string, query: string) {
-    this.openFresh(file);
-    await this.waitUntilWorkspaceReady();
-    await sleep(150);
-    return this.request("workspace/symbol", { query }).catch(() => null);
+  documentSymbols(file: string) {
+    return this.fileRequest(file, "textDocument/documentSymbol", { textDocument: { uri: this.uriOf(file) } });
   }
-  async rename(file: string, pos: { line: number; character: number }, newName: string) {
-    this.openFresh(file);
-    await this.waitUntilWorkspaceReady();
-    return this.request("textDocument/rename", {
-      textDocument: { uri: pathToFileURL(resolve(file)).href }, position: pos, newName,
-    }).catch(() => null);
+  workspaceSymbols(file: string, query: string) {
+    return this.fileRequest(file, "workspace/symbol", { query }, true);
   }
-  async codeActions(file: string, range: any, diagnostics: Diagnostic[]) {
-    this.openFresh(file);
-    await this.waitUntilWorkspaceReady();
-    return this.request("textDocument/codeAction", {
-      textDocument: { uri: pathToFileURL(resolve(file)).href }, range, context: { diagnostics },
-    }).catch(() => null);
+  rename(file: string, pos: { line: number; character: number }, newName: string) {
+    return this.fileRequest(file, "textDocument/rename", { textDocument: { uri: this.uriOf(file) }, position: pos, newName });
+  }
+  codeActions(file: string, range: any, diagnostics: Diagnostic[]) {
+    return this.fileRequest(file, "textDocument/codeAction", { textDocument: { uri: this.uriOf(file) }, range, context: { diagnostics } });
   }
 
   isAlive() { return this.alive; }
@@ -469,12 +438,12 @@ export default function (pi: ExtensionAPI) {
     if (!existsSync(abs)) return `file not found: ${file}`;
     const lang = langFor(abs);
     if (!lang) return `no language server configured for ${file} (supported: ${supportedLanguages()})`;
-    let executable = managedExecutable(lang) ?? resolveServerCommand(lang.cmd);
+    let executable = findExecutable(lang);
     if (!executable) {
       const config = loadConfig();
       if (allowInstall && config.installMode === "auto") {
         const installed = await installServer(pi, lang);
-        if (installed.ok) executable = installed.executable ?? resolveServerCommand(lang.cmd);
+        if (installed.ok) executable = installed.executable ?? resolvePrerequisite(lang.cmd);
         else return `${lang.displayName} could not be installed: ${installed.message}`;
       }
     }
@@ -517,7 +486,7 @@ export default function (pi: ExtensionAPI) {
       }
       return;
     }
-    if (event.toolName === "read" && loadConfig().warmup && (managedExecutable(lang) ?? resolveServerCommand(lang.cmd))) {
+    if (event.toolName === "read" && loadConfig().warmup && findExecutable(lang)) {
       void serverFor(absolute, ctx, false);
     }
   });
@@ -726,9 +695,13 @@ export default function (pi: ExtensionAPI) {
     },
   });
 
+  function stopServers(server: Lang): void {
+    for (const [key, client] of pool) if (client.lang.key === server.key) { client.kill(); pool.delete(key); }
+  }
+
   const statusFor = (server: Lang) => {
     const warm = [...pool.values()].filter((client) => client.lang.key === server.key);
-    const executable = managedExecutable(server) ?? resolveServerCommand(server.cmd);
+    const executable = findExecutable(server);
     return { executable, warm, label: warm.length ? `running (${warm.length})` : executable ? "installed" : "not installed" };
   };
 
@@ -776,7 +749,8 @@ export default function (pi: ExtensionAPI) {
       const server = LANGS[index];
       if (!server) continue;
       const status = statusFor(server);
-      const managed = installRecords()[server.key]?.owned !== false && Boolean(installRecords()[server.key]);
+      const record = installRecords()[server.key];
+      const managed = Boolean(record) && record.owned !== false;
       const action = await ctx.ui.select(`${server.displayName} — ${status.label}`, [
         status.executable ? "Details" : "Install",
         ...(status.executable ? ["Reinstall / update"] : []),
@@ -786,7 +760,7 @@ export default function (pi: ExtensionAPI) {
       ]);
       if (!action || action === "Back") continue;
       if (action === "Stop") {
-        for (const [key, client] of pool) if (client.lang.key === server.key) { client.kill(); pool.delete(key); }
+        stopServers(server);
         ctx.ui.notify(`Stopped ${server.displayName}`, "info");
         continue;
       }
@@ -797,7 +771,7 @@ export default function (pi: ExtensionAPI) {
       if (action === "Uninstall managed copy") {
         const confirmed = await ctx.ui.confirm(`Uninstall ${server.displayName}?`, "Only the Pi-managed copy will be removed. System installations are never removed.");
         if (!confirmed) continue;
-        for (const [key, client] of pool) if (client.lang.key === server.key) { client.kill(); pool.delete(key); }
+        stopServers(server);
         const result = uninstallServer(server);
         ctx.ui.notify(result.message, result.ok ? "info" : "error");
         continue;

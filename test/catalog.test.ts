@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { SERVERS, serverForExtension } from "../src/catalog.ts";
-import { selectResolvedCommand } from "../src/index.ts";
-import { resolvePrerequisite, windowsNpmInvocation } from "../src/installer.ts";
+import { resolvePrerequisite, selectResolvedCommand, windowsNpmInvocation } from "../src/installer.ts";
 
 describe("server catalog", () => {
   it("ships first-class C#/.NET support", () => {
