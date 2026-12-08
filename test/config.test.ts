@@ -52,7 +52,7 @@ describe("configuration", () => {
     assert.equal(existsSync(`${config}.lock`), false);
   });
 
-  it("does not replace an unreadable config with defaults", () => {
+  it("does not replace malformed JSON with defaults", () => {
     isolate();
     const config = join(directory!, "lsp.json");
     writeFileSync(config, "{broken");
@@ -85,6 +85,18 @@ describe("configuration", () => {
       if (child.exitCode === null) child.kill();
       await closed;
     }
+  });
+
+  it("reports a persistent lock without replacing the config or the lock", () => {
+    isolate();
+    const config = join(directory!, "lsp.json");
+    const lock = `${config}.lock`;
+    const original = JSON.stringify({ installMode: "auto", warmup: true });
+    writeFileSync(config, original);
+    writeFileSync(lock, "pending update");
+    assert.throws(() => saveConfig({ warmup: false }), /LSP configuration is busy/);
+    assert.equal(readFileSync(config, "utf8"), original);
+    assert.equal(readFileSync(lock, "utf8"), "pending update");
   });
 
   it("preserves a symlink and updates only its target", (t) => {
