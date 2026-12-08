@@ -17,7 +17,7 @@ import { pathToFileURL, fileURLToPath } from "node:url";
 import { performance } from "node:perf_hooks";
 import { SERVERS, serverForExtension, type ServerDefinition as Lang } from "./catalog.ts";
 import { installRecords, installServer, managedExecutable, resolvePrerequisite, uninstallServer } from "./installer.ts";
-import { loadConfig } from "./config.ts";
+import { loadConfig, saveConfig } from "./config.ts";
 
 export const LANGS = SERVERS;
 export const langFor = serverForExtension;
@@ -803,6 +803,45 @@ export default function (pi: ExtensionAPI) {
         ctx.ui.notify(lines.join("\n"), "info");
         return;
       }
+      await openManager(ctx);
+    },
+  });
+
+  // Expose LSP preferences and server manager under /config ("LSP" group).
+  const g = globalThis as typeof globalThis & { __piConfigSettings?: Map<string, unknown> };
+  if (!(g.__piConfigSettings instanceof Map)) g.__piConfigSettings = new Map();
+  g.__piConfigSettings.set("lsp-install-mode", {
+    id: "lsp-install-mode",
+    label: "Server auto-install",
+    group: "LSP",
+    values: ["prompt", "auto", "off"],
+    get: () => loadConfig().installMode,
+    set: (v: string) => {
+      if (v === "prompt" || v === "auto" || v === "off") saveConfig({ installMode: v });
+    },
+  });
+  g.__piConfigSettings.set("lsp-warmup", {
+    id: "lsp-warmup",
+    label: "Warmup on file read",
+    group: "LSP",
+    values: ["on", "off"],
+    get: () => (loadConfig().warmup ? "on" : "off"),
+    set: (v: string) => {
+      if (v === "on" || v === "off") saveConfig({ warmup: v === "on" });
+    },
+  });
+  const managerFallback = "Use /lsp";
+  g.__piConfigSettings.set("lsp-manager", {
+    id: "lsp-manager",
+    label: "Open LSP server manager",
+    group: "LSP",
+    kind: "action",
+    // Older /config menus treat registry entries as settings rather than actions.
+    values: [managerFallback],
+    portable: false,
+    get: () => managerFallback,
+    set: () => {},
+    run: async (ctx: ExtensionContext) => {
       await openManager(ctx);
     },
   });
