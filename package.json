@@ -48,7 +48,7 @@
     "typebox": "*"
   },
   "scripts": {
-    "test": "node --test \"test/**/*.test.ts\"",
+    "test": "node --experimental-strip-types --test \"test/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
     "verify:dependencies": "node scripts/verify-dependencies.mjs",
     "verify": "npm run verify:dependencies && npm run typecheck && npm test"
@@ -60,6 +60,7 @@
     "typescript": "6.0.3"
   },
   "overrides": {
+    "@earendil-works/pi-coding-agent@1.8.0": { "minimatch": "11.0.10" },
     "standardwebhooks": "1.1.1",
     "ws": "8.23.1"
   }
