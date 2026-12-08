@@ -830,14 +830,16 @@ export default function (pi: ExtensionAPI) {
       if (v === "on" || v === "off") saveConfig({ warmup: v === "on" });
     },
   });
+  const managerFallback = "Use /lsp";
   g.__piConfigSettings.set("lsp-manager", {
     id: "lsp-manager",
     label: "Open LSP server manager",
     group: "LSP",
     kind: "action",
-    values: [],
+    // Older /config menus treat registry entries as settings rather than actions.
+    values: [managerFallback],
     portable: false,
-    get: () => "open",
+    get: () => managerFallback,
     set: () => {},
     run: async (ctx: ExtensionContext) => {
       await openManager(ctx);

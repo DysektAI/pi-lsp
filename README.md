@@ -93,7 +93,9 @@ Successful `read` calls can warm an already-installed server. Successful `edit` 
 
 Malformed configuration falls back to consent-preserving defaults when read. Fix invalid JSON before changing it through the UI; saves will not overwrite it.
 
-With the compatible Pi config extension installed, `/config` shows these settings and the server manager under **LSP**. You can still open the manager directly with `/lsp`. If a terminated Pi process leaves an `lsp.json.lock` file, close all Pi instances using that config before removing the lock. Leave `lsp.json` in place.
+With the [pi-extensions](https://github.com/DysektAI/pi-extensions) config extension installed, `/config` shows these settings. Opening the server manager from **LSP** requires a version of the menu that supports actions. With an older menu or without the config extension, use `/lsp` directly.
+
+If a terminated Pi process leaves an `lsp.json.lock` file, close all Pi instances using that config before removing the lock. Leave `lsp.json` in place.
 
 ## Storage and ownership
 

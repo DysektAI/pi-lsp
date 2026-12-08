@@ -121,7 +121,7 @@ describe("configuration", () => {
 
   it("exposes both settings and opens the manager via the /config registry", async () => {
     isolate();
-    type Setting = { group: string; get: () => string; set: (value: string) => void; kind?: string; portable?: boolean; run?: (ctx: ExtensionContext) => Promise<void> };
+    type Setting = { group: string; values: string[]; get: () => string; set: (value: string) => void; kind?: string; portable?: boolean; run?: (ctx: ExtensionContext) => Promise<void> };
     const g = globalThis as typeof globalThis & { __piConfigSettings?: Map<string, Setting> };
     const previous = g.__piConfigSettings;
     try {
@@ -139,6 +139,10 @@ describe("configuration", () => {
       assert.deepEqual(loadConfig(), { installMode: "off", warmup: false });
       assert.equal(manager.kind, "action");
       assert.equal(manager.portable, false);
+      assert.equal(manager.get(), "Use /lsp");
+      assert.deepEqual(manager.values, [manager.get()]);
+      manager.set(manager.get()); // Older menus cycle this single value without modifying configuration.
+      assert.deepEqual(loadConfig(), { installMode: "off", warmup: false });
       let managerOpened = false;
       await manager.run!({
         cwd: directory,
