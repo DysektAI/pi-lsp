@@ -6,10 +6,10 @@ import { createRequire } from "node:module";
 const root = new URL("../", import.meta.url);
 const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 const expectedVersion = "5.0.12";
-const manifest = readJson(new URL("package.json", root));
+// Pi SDK 1.8.0 pins brace-expansion 5.0.12 itself, so no override is needed.
+// Keep checking the resolved tree so an SDK bump cannot silently regress it.
 const lock = readJson(new URL("package-lock.json", root));
 
-assert.equal(manifest.overrides?.["brace-expansion"], expectedVersion, "brace-expansion override must be exact");
 const entries = Object.entries(lock.packages).filter(([path]) => path.endsWith("node_modules/brace-expansion"));
 assert.ok(entries.length > 0, "lockfile must contain brace-expansion");
 for (const [path, entry] of entries) {

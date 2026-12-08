@@ -15,9 +15,9 @@ import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { dirname, join, resolve, relative } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { performance } from "node:perf_hooks";
-import { SERVERS, serverForExtension, type ServerDefinition as Lang } from "./catalog.js";
-import { installRecords, installServer, managedExecutable, resolvePrerequisite, uninstallServer } from "./installer.js";
-import { loadConfig } from "./config.js";
+import { SERVERS, serverForExtension, type ServerDefinition as Lang } from "./catalog.ts";
+import { installRecords, installServer, managedExecutable, resolvePrerequisite, uninstallServer } from "./installer.ts";
+import { loadConfig } from "./config.ts";
 
 export const LANGS = SERVERS;
 export const langFor = serverForExtension;

@@ -1,11 +1,12 @@
-import { afterEach, describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { afterEach, describe, it } from "node:test";
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
-import { detectApplicableServers, findRoot, formatWorkspaceEdit, parseLspFrames } from "../src/index.js";
-import { runtimeDir, uninstallServer } from "../src/installer.js";
-import { SERVERS } from "../src/catalog.js";
+import { detectApplicableServers, findRoot, formatWorkspaceEdit, parseLspFrames } from "../src/index.ts";
+import { runtimeDir, uninstallServer } from "../src/installer.ts";
+import { SERVERS } from "../src/catalog.ts";
 
 const tempDirs: string[] = [];
 const originalConfigDir = process.env.PI_CODING_AGENT_DIR;
@@ -31,10 +32,10 @@ describe("JSON-RPC framing", () => {
     const first = frame({ jsonrpc: "2.0", id: 1, result: "ok" });
     const split = Math.floor(first.length / 2);
     const partial = parseLspFrames(Buffer.alloc(0), first.subarray(0, split));
-    expect(partial.messages).toEqual([]);
+    assert.deepEqual(partial.messages, []);
     const complete = parseLspFrames(partial.rest, Buffer.concat([first.subarray(split), frame({ method: "ready" })]));
-    expect(complete.messages).toEqual([{ jsonrpc: "2.0", id: 1, result: "ok" }, { method: "ready" }]);
-    expect(complete.rest.length).toBe(0);
+    assert.deepEqual(complete.messages, [{ jsonrpc: "2.0", id: 1, result: "ok" }, { method: "ready" }]);
+    assert.equal(complete.rest.length, 0);
   });
 });
 
@@ -47,7 +48,7 @@ describe("workspace behavior", () => {
     writeFileSync(join(project, "App.csproj"), "");
     const file = join(project, "Program.cs");
     writeFileSync(file, "class Program {}");
-    expect(findRoot(file, ["*.sln", "*.slnx", "global.json", "Directory.Build.props", "Directory.Build.targets", "*.csproj"], true)).toBe(root);
+    assert.equal(findRoot(file, ["*.sln", "*.slnx", "global.json", "Directory.Build.props", "Directory.Build.targets", "*.csproj"], true), root);
   });
 
   it("detects applicable servers while ignoring dependency trees", () => {
@@ -57,7 +58,7 @@ describe("workspace behavior", () => {
     writeFileSync(join(root, "src", "main.go"), "package main");
     writeFileSync(join(root, "config.yaml"), "name: test");
     writeFileSync(join(root, "node_modules", "ignored", "hidden.py"), "");
-    expect(detectApplicableServers(root).map((server) => server.key)).toEqual(["go", "yaml"]);
+    assert.deepEqual(detectApplicableServers(root).map((server) => server.key), ["go", "yaml"]);
   });
 
   it("formats changes and documentChanges for safe previews", () => {
@@ -65,7 +66,7 @@ describe("workspace behavior", () => {
     const lines = formatWorkspaceEdit({
       changes: { [pathToFileURL(file).href]: [{ range: { start: { line: 1, character: 2 }, end: { line: 1, character: 5 } }, newText: "next" }] },
     });
-    expect(lines[0]).toContain(`${file}:2:3-2:6 => next`);
+    assert.ok(lines[0].includes(`${file}:2:3-2:6 => next`), lines[0]);
   });
 });
 
@@ -80,8 +81,8 @@ describe("managed ownership", () => {
     writeFileSync(executable, "");
     mkdirSync(runtimeDir(), { recursive: true });
     writeFileSync(join(runtimeDir(), "lsp.lock.json"), JSON.stringify({ version: 1, servers: { typescript: { serverId: "typescript", installer: "npm", executable, installedAt: new Date().toISOString(), owned: true } } }));
-    expect(uninstallServer(server)).toMatchObject({ ok: true });
-    expect(existsSync(packageDir)).toBe(false);
+    assert.equal(uninstallServer(server).ok, true);
+    assert.equal(existsSync(packageDir), false);
   });
 
   it("refuses to remove an executable outside managed storage", () => {
@@ -92,7 +93,7 @@ describe("managed ownership", () => {
     const external = join(agentDir, "external.cmd");
     writeFileSync(external, "");
     writeFileSync(join(runtimeDir(), "lsp.lock.json"), JSON.stringify({ version: 1, servers: { typescript: { serverId: "typescript", installer: "npm", executable: external, installedAt: new Date().toISOString(), owned: true } } }));
-    expect(uninstallServer(server)).toMatchObject({ ok: false });
-    expect(existsSync(external)).toBe(true);
+    assert.equal(uninstallServer(server).ok, false);
+    assert.equal(existsSync(external), true);
   });
 });

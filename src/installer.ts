@@ -2,8 +2,8 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { dirname, join, resolve } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { configDir } from "./config.js";
-import type { ServerDefinition } from "./catalog.js";
+import { configDir } from "./config.ts";
+import type { ServerDefinition } from "./catalog.ts";
 
 export type InstallRecord = { serverId: string; installer: string; executable: string; installedAt: string; owned?: boolean };
 type Lockfile = { version: 1; servers: Record<string, InstallRecord> };
