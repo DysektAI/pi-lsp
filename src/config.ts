@@ -16,8 +16,8 @@ export function loadConfig(): LspConfig {
   try {
     const value = JSON.parse(readFileSync(path, "utf8"));
     return {
-      installMode: ["prompt", "auto", "off"].includes(value.installMode) ? value.installMode : "prompt",
-      warmup: typeof value.warmup === "boolean" ? value.warmup : true,
+      installMode: ["prompt", "auto", "off"].includes(value.installMode) ? value.installMode : DEFAULT_CONFIG.installMode,
+      warmup: typeof value.warmup === "boolean" ? value.warmup : DEFAULT_CONFIG.warmup,
     };
   } catch {
     return { ...DEFAULT_CONFIG };

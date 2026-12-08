@@ -4,6 +4,8 @@ Managed, cross-platform language-server intelligence for [Pi](https://github.com
 
 ## Install
 
+Use Node.js 22.19 or later on the 22.x line, or Node.js 23.8 or later. Pi's SDK needs the Zstandard API unavailable in Node 23.0 through 23.7. Use a supported Node LTS release for production.
+
 From GitHub:
 
 ```bash

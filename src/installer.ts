@@ -2,8 +2,8 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { dirname, join, resolve } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { configDir } from "./config.js";
-import type { ServerDefinition } from "./catalog.js";
+import { configDir } from "./config.ts";
+import type { ServerDefinition } from "./catalog.ts";
 
 export type InstallRecord = { serverId: string; installer: string; executable: string; installedAt: string; owned?: boolean };
 type Lockfile = { version: 1; servers: Record<string, InstallRecord> };
@@ -31,16 +31,22 @@ function resolveNpmCli(): string | null {
   return candidates.find((candidate) => candidate && existsSync(candidate)) ?? null;
 }
 
+export function selectResolvedCommand(stdout: string, windows = process.platform === "win32"): string | null {
+  const matches = stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  if (!windows) return matches[0] ?? null;
+  // npm installs both a Unix shell shim without an extension and a Windows
+  // .cmd shim. where.exe may list the unusable extensionless shim first.
+  return matches.find((match) => /\.(?:exe|com|cmd|bat)$/i.test(match)) ?? null;
+}
+
+/** Resolve a command on PATH without a shell on Windows. */
 export function resolvePrerequisite(command: string): string | null {
-  if (process.platform === "win32") {
-    const result = spawnSync("where.exe", [command], { encoding: "utf8", windowsHide: true });
-    if (result.status === 0) {
-      return result.stdout.split(/\r?\n/).map((line) => line.trim()).find((line) => /\.(?:exe|com|cmd|bat)$/i.test(line)) ?? null;
-    }
-    return null;
-  }
-  const result = spawnSync("sh", ["-c", 'command -v "$1"', "sh", command], { encoding: "utf8" });
-  return result.status === 0 ? result.stdout.trim() || null : null;
+  const windows = process.platform === "win32";
+  const result = windows
+    ? spawnSync("where.exe", [command], { encoding: "utf8", windowsHide: true })
+    : spawnSync("sh", ["-c", 'command -v "$1"', "sh", command], { encoding: "utf8" });
+  if (result.status !== 0) return null;
+  return selectResolvedCommand(result.stdout, windows);
 }
 
 function runWithEnv(command: string, args: string[], env: NodeJS.ProcessEnv): Promise<{ code: number; stdout: string; stderr: string }> {
@@ -135,7 +141,6 @@ export async function installServer(pi: ExtensionAPI, server: ServerDefinition):
     }
   }
   if (result.code !== 0) return { ok: false, message: result.stderr.trim() || result.stdout.trim() || `${command} exited ${result.code}` };
-  if (server.installer.type === "rustup") executable = server.installer.bin;
   if (server.installer.type !== "rustup" && !existsSync(executable)) return { ok: false, message: `Install completed but executable was not found at ${executable}` };
   const lock = readLock();
   lock.servers[server.key] = { serverId: server.key, installer: server.installer.type, executable, installedAt: new Date().toISOString(), owned: server.installer.type !== "rustup" };
