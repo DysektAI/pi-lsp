@@ -9,8 +9,8 @@ const expectedVersion = "5.0.12";
 const expectedMinimatch = "11.0.13";
 const expectedSemver = "7.8.6";
 const manifest = readJson(new URL("package.json", root));
-assert.equal(manifest.overrides?.["@earendil-works/pi-coding-agent@1.11.0"]?.semver, expectedSemver, "keep the scoped Pi SDK semver fix");
-// Pi SDK 1.11.0 pins patched minimatch and brace-expansion directly.
+assert.equal(manifest.overrides?.["@earendil-works/pi-coding-agent@1.12.0"]?.semver, expectedSemver, "keep the scoped Pi SDK semver fix");
+// Pi SDK 1.12.0 pins patched minimatch and brace-expansion directly.
 // Keep checking the resolved tree so an SDK bump cannot silently regress it.
 const lock = readJson(new URL("package-lock.json", root));
 
